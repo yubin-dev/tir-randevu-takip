@@ -1,0 +1,15 @@
+# İşletim sistemi ve düzenleyici artıkları
+Thumbs.db
+Desktop.ini
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Geçici dosya ve loglar
+*.log
+*.tmp
+*.bak
+test-results/
+chrome_profile*/
+tirtakip_*/

@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tır Parkı Takip Paneli</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L21 19H3L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/>
+            <path d="M12 9.5L16.2 16.5H7.8L12 9.5Z" fill="#3ecf8e"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">Tır Parkı Takip</h1>
+          <span class="brand-pill">Canlı</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="syncStatusBadge" class="sync-status-pill" title="Arka plan tarama durumu">Tarama bekleniyor</span>
+        <button type="button" id="scanNowBtn" class="btn btn-secondary btn-sm" title="Şimdi canlı tarama başlat">
+          Şimdi Tara
+        </button>
+        <button type="button" id="togglePollingBtn" class="btn btn-secondary btn-sm" title="Otomatik taramayı duraklat veya devam ettir">
+          Duraklat
+        </button>
+        <button type="button" id="addVehicleBtn" class="btn btn-primary">
+          <span aria-hidden="true">+</span>
+          <span>Yeni Araç</span>
+        </button>
+
+        <div class="profile-menu-wrapper">
+          <button
+            type="button"
+            id="profileBtn"
+            class="btn btn-secondary profile-btn"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            title="Hesap ve araçlar"
+          >
+            <span id="profileAvatar" class="profile-avatar" aria-hidden="true">?</span>
+            <span id="profileNameLabel" class="profile-name">Profil</span>
+            <span class="profile-caret" aria-hidden="true">&#9662;</span>
+          </button>
+
+          <div id="profileMenu" class="profile-menu hidden" role="menu" aria-label="Kullanıcı menüsü">
+            <button type="button" id="menuEditProfileBtn" class="profile-menu-item" role="menuitem">
+              Profili Düzenle
+            </button>
+            <button type="button" id="openTestToolsBtn" class="profile-menu-item" role="menuitem">
+              Test &amp; Günlük
+            </button>
+            <button type="button" id="menuMidnightToggleBtn" class="profile-menu-item" role="menuitem">
+              Yeni Gün (00:00): Açık
+            </button>
+            <div class="menu-divider" role="separator"></div>
+            <button type="button" id="menuClearDemoBtn" class="profile-menu-item is-muted" role="menuitem">
+              Örnek Araçları Temizle
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- İki Panelli Çalışma Alanı -->
+    <main class="workspace">
+      <!-- Sol Panel (%30) -->
+      <aside class="sidebar" aria-label="Takipteki Araçlar">
+        <div class="sidebar-header">
+          <div class="sidebar-title-row">
+            <h2 class="sidebar-title">Takipteki Araçlar</h2>
+            <span id="vehicleCountBadge" class="count-badge">0</span>
+          </div>
+          <p id="sidebarSummary" class="sidebar-summary">0 uygun · 0 dolu</p>
+
+          <div class="search-wrapper">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+            </svg>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              placeholder="Plaka, kapı veya şoför ara..."
+              autocomplete="off"
+              aria-label="Plaka ara"
+            >
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+            <button
+              type="button"
+              id="clearSearchBtn"
+              class="search-clear-btn hidden"
+              title="Aramayı temizle"
+              aria-label="Aramayı temizle"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+
+        <div id="vehicleList" class="vehicle-list" role="listbox" aria-label="Araç listesi"></div>
+
+        <div id="sidebarEmptyState" class="empty-state sidebar-empty hidden">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+            </svg>
+          </div>
+          <p class="empty-title">Araç bulunamadı</p>
+          <p class="empty-desc">Arama kriterini değiştirin veya yeni bir araç ekleyin.</p>
+        </div>
+      </aside>
+
+      <!-- Sağ Panel (%70) -->
+      <section class="detail-panel" aria-label="Araç Randevu Detayı">
+        <div id="detailEmptyState" class="empty-state detail-empty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8 3V7M16 3V7M3 10H21" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <h2 class="empty-title">Seçili araç yok</h2>
+          <p class="empty-desc">Saat dilimlerini görüntülemek için sol listeden bir araç seçin veya yeni araç ekleyin.</p>
+        </div>
+
+        <div id="detailContent" class="detail-content hidden">
+          <!-- Araç Başlık Kartı -->
+          <div class="detail-header-card">
+            <div class="detail-identity">
+              <div class="detail-plate-row">
+                <h2 id="detailPlate" class="detail-plate">—</h2>
+                <span id="detailGate" class="gate-badge">—</span>
+                <span id="detailSourceBadge" class="source-badge"></span>
+              </div>
+              <div class="detail-meta-row">
+                <span id="detailDate" class="detail-date">—</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span id="detailStats" class="detail-stats">—</span>
+              </div>
+            </div>
+
+            <div class="detail-actions">
+              <button type="button" id="editVehicleBtn" class="btn btn-secondary btn-sm">
+                Düzenle
+              </button>
+              <button type="button" id="deleteVehicleBtn" class="btn btn-danger-outline btn-sm">
+                Sil
+              </button>
+            </div>
+          </div>
+
+          <!-- 48 Saat Kutusu (00:00 - 24:00) -->
+          <div class="slots-card">
+            <div class="slots-header">
+              <div>
+                <h3 class="section-title">Saat Dilimleri (00:00 – 24:00)</h3>
+                <p class="section-subtitle">30 dakikalık 48 randevu dilimi · Yeşil kutuya tıklayarak randevu saatini açabilirsiniz</p>
+              </div>
+              <div class="legend" aria-label="Renk açıklamaları">
+                <span class="legend-item">
+                  <span class="legend-swatch swatch-full" aria-hidden="true"></span>
+                  Dolu
+                </span>
+                <span class="legend-item">
+                  <span class="legend-swatch swatch-available" aria-hidden="true"></span>
+                  Boş
+                </span>
+                <span class="legend-item">
+                  <span class="legend-swatch swatch-opened" aria-hidden="true"></span>
+                  Şu an açtığın
+                </span>
+              </div>
+            </div>
+
+            <div id="simulationBanner" class="sim-banner hidden" role="status">
+              <span>SİMÜLASYON VERİSİ — Bu yeşil saatler test amaçlıdır, canlı siteye yönlendirmez.</span>
+              <button type="button" id="clearSimulationBtn" class="btn btn-secondary btn-sm">Simülasyonu Temizle</button>
+            </div>
+
+            <div id="slotsGrid" class="slots-grid" role="group" aria-label="48 yarım saatlik dilim"></div>
+          </div>
+
+          <!-- İki Sütunlu Operasyonel Bilgiler ve Notlar -->
+          <div class="notes-card">
+            <div class="notes-header">
+              <div class="notes-title-group">
+                <h3 class="section-title">Araç Bilgileri ve Notlar</h3>
+                <span id="notesSaveStatus" class="save-status">Kaydedildi</span>
+              </div>
+              <button type="button" id="copyNotesBtn" class="btn btn-secondary btn-sm">
+                Tümünü Kopyala
+              </button>
+            </div>
+
+            <div class="ops-grid">
+              <div class="ops-fields">
+                <div class="ops-field-row">
+                  <label for="vehicleTrailerInput" class="ops-label">Dorse Plakası</label>
+                  <input
+                    type="text"
+                    id="vehicleTrailerInput"
+                    class="ops-input ops-input-plate"
+                    placeholder="41 ABC 912"
+                    autocomplete="off"
+                  >
+                </div>
+                <div class="ops-field-row">
+                  <label for="vehicleDriverInput" class="ops-label">Şoför Adı</label>
+                  <input
+                    type="text"
+                    id="vehicleDriverInput"
+                    class="ops-input"
+                    placeholder="Mehmet Kaya"
+                    autocomplete="off"
+                  >
+                </div>
+                <div class="ops-field-row">
+                  <label for="vehiclePhoneInput" class="ops-label">Telefon</label>
+                  <input
+                    type="tel"
+                    id="vehiclePhoneInput"
+                    class="ops-input"
+                    placeholder="0532 000 00 00"
+                    autocomplete="off"
+                  >
+                </div>
+              </div>
+
+              <div class="ops-notes-col">
+                <label for="vehicleNotesInput" class="ops-label">Operasyon Notları</label>
+                <textarea
+                  id="vehicleNotesInput"
+                  class="notes-textarea"
+                  rows="3"
+                  placeholder="T1, MRN, yük ve gümrük notları..."
+                ></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Profil Modalı -->
+  <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="profileModalTitle" class="modal-title">Hoş Geldiniz</h2>
+          <p class="modal-subtitle">Yerel oturumunuz için yalnızca Ad Soyad bilgisi cihazınızda saklanır.</p>
+        </div>
+        <button type="button" id="closeProfileModalBtn" class="modal-close-btn hidden" aria-label="Kapat">&times;</button>
+      </div>
+      <form id="profileForm" class="modal-form" novalidate>
+        <div class="form-field">
+          <label for="profileFullNameInput" class="form-label">Ad Soyad</label>
+          <input
+            type="text"
+            id="profileFullNameInput"
+            class="form-input"
+            placeholder="Örn: Ahmet Yılmaz"
+            maxlength="60"
+            autocomplete="name"
+            required
+          >
+          <p id="profileError" class="form-error hidden"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="cancelProfileBtn" class="btn btn-secondary hidden">İptal</button>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Araç Ekleme / Düzenleme Modalı -->
+  <div id="vehicleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vehicleModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="vehicleModalTitle" class="modal-title">Yeni Araç Ekle</h2>
+          <p class="modal-subtitle">Takipteki araç bilgilerini ve hedef günü girin.</p>
+        </div>
+        <button type="button" id="closeVehicleModalBtn" class="modal-close-btn" aria-label="Kapat">&times;</button>
+      </div>
+      <form id="vehicleForm" class="modal-form" novalidate>
+        <input type="hidden" id="vehicleEditId" value="">
+
+        <div class="form-field">
+          <label for="plateInput" class="form-label">Plaka</label>
+          <input
+            type="text"
+            id="plateInput"
+            class="form-input form-input-plate"
+            placeholder="41 SRL 581"
+            maxlength="20"
+            required
+          >
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="gateSelect" class="form-label">Sınır Kapısı</label>
+            <select id="gateSelect" class="form-input">
+              <option value="Hamzabeyli">Hamzabeyli</option>
+              <option value="Cilvegözü">Cilvegözü</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="targetDateInput" class="form-label">Hedef Tarih</label>
+            <input type="date" id="targetDateInput" class="form-input" required>
+          </div>
+        </div>
+        <p class="form-hint">Tüm gün (00:00–24:00) takip edilir.</p>
+
+        <div class="form-field">
+          <label for="modalNotesInput" class="form-label">Notlar / Araç Bilgileri</label>
+          <textarea
+            id="modalNotesInput"
+            class="form-input form-textarea"
+            rows="3"
+            placeholder="Yük bilgisi, T1/MRN veya ek not..."
+          ></textarea>
+        </div>
+
+        <p id="vehicleFormError" class="form-error hidden"></p>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelVehicleBtn" class="btn btn-secondary">İptal</button>
+          <button type="submit" id="saveVehicleBtn" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Silme Onay Modalı -->
+  <div id="deleteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="deleteModalTitle" class="modal-title">Aracı Sil</h2>
+      </div>
+      <div class="modal-body">
+        <p id="deleteConfirmText" class="delete-confirm-text">Bu aracı takipten kaldırmak istediğinize emin misiniz?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelDeleteBtn" class="btn btn-secondary">Vazgeç</button>
+        <button type="button" id="confirmDeleteBtn" class="btn btn-danger">Evet, Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test ve Tanılama Modalı -->
+  <div id="testToolsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="testToolsTitle">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="testToolsTitle" class="modal-title">Test &amp; Tanılama Araçları</h2>
+          <p id="testTargetLabel" class="modal-subtitle">Seçili araç: —</p>
+        </div>
+        <button type="button" id="closeTestToolsBtn" class="modal-close-btn" aria-label="Kapat">&times;</button>
+      </div>
+
+      <div class="test-actions-grid">
+        <button type="button" id="simAvailabilityBtn" class="btn btn-secondary btn-sm">
+          Boş Randevu + Bildirim Testi
+        </button>
+        <button type="button" id="simNextDayBtn" class="btn btn-secondary btn-sm">
+          Gün Sonu (Kabul/Red) Testi
+        </button>
+        <button type="button" id="testLiveSelectorBtn" class="btn btn-secondary btn-sm">
+          Canlı Site Saat Seçici Testi
+        </button>
+        <button type="button" id="testMidnightBtn" class="btn btn-secondary btn-sm">
+          00:00 Yeni Gün Kontrolü Testi
+        </button>
+        <button type="button" id="resetLiveScanBtn" class="btn btn-primary btn-sm btn-full-span">
+          Simülasyonu Temizle / Yenile
+        </button>
+      </div>
+
+      <div class="scan-log-section">
+        <h3 class="scan-log-title">Son Arka Plan Olayları</h3>
+        <div id="scanLogList" class="scan-log-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bildirim Toastları -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
