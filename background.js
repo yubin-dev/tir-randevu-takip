@@ -709,7 +709,8 @@ async function runPollCycle({ trigger = "alarm", onlyKeys = null } = {}) {
         existing.updatedAt
       ) {
         const ageMs = Date.now() - Date.parse(existing.updatedAt);
-        const ttl = existing.notOpenYet ? NOT_OPEN_REFRESH_MS : MIN_PAIR_REFRESH_MS;
+        const isMidnightWindow = now.getHours() === 0 && now.getMinutes() < 15;
+        const ttl = existing.notOpenYet && !isMidnightWindow ? NOT_OPEN_REFRESH_MS : MIN_PAIR_REFRESH_MS;
         if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < ttl) {
           continue;
         }
@@ -1150,7 +1151,7 @@ async function runMidnightNewDayCheck({ force = false } = {}) {
     const watchGates = Array.isArray(midnightWatch.gates) && midnightWatch.gates.length > 0
       ? midnightWatch.gates
       : ["Hamzabeyli", "Cilvegözü"];
-    const horizonDates = [addDaysIso(todayIso, 3), addDaysIso(todayIso, 4)];
+    const horizonDates = [addDaysIso(todayIso, 4), addDaysIso(todayIso, 3)];
 
     let openedCount = 0;
     let abortErr = null;
