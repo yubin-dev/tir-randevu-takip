@@ -1,0 +1,40 @@
+name: quality-gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests (headless Chrome)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-tests.ps1 -Quiet
+
+  mutation-gate:
+    runs-on: windows-latest
+    needs: unit-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mutation gate (threshold from .quality/thresholds.json)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-mutations.ps1 -ThresholdFile .quality/thresholds.json
+
+  protect-gate-files:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Block edits to gate files from agent branches
+        run: |
+          changed=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          if echo "$changed" | grep -E '^(\.github/|\.quality/|tests/run-mutations\.ps1|hidden/)'; then
+            if [ "${{ github.actor }}" != "yubin-dev" ]; then
+              echo "Gate files modified by non-owner"; exit 1
+            fi
+          fi

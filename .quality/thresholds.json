@@ -1,0 +1,5 @@
+{
+  "baseline": 100,
+  "thresholds": { "break": 98 },
+  "note": "break = baseline - 2 puan. Ajanlar bu dosyayi degistiremez (CODEOWNERS + quality-gate)."
+}

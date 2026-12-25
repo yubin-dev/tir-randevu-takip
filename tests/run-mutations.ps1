@@ -1,4 +1,8 @@
-﻿$ErrorActionPreference = "Stop"
+﻿param(
+  [string]$ThresholdFile = ""
+)
+
+$ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $runTestsScript = Join-Path $PSScriptRoot "run-tests.ps1"
@@ -129,6 +133,18 @@ try {
   Write-Output "Oldurulen     : $killed"
   Write-Output "Kurtulan      : $survived"
   Write-Output "Mutasyon Skoru: %$score"
+
+  if ($ThresholdFile -ne "") {
+    $thrPath = Join-Path $projectRoot $ThresholdFile
+    $thr = Get-Content -LiteralPath $thrPath -Raw | ConvertFrom-Json
+    $breakAt = [double]$thr.thresholds.break
+    Write-Output "Esik (break): %$breakAt"
+    if ($invalid -gt 0 -or $score -lt $breakAt) {
+      Write-Output "KAPI KIRILDI: skor %$score < esik %$breakAt"
+      exit 1
+    }
+    exit 0
+  }
 
   if ($invalid -gt 0 -or $survived -gt 0) {
     exit 1
